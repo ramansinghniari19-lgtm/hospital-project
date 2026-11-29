@@ -7,6 +7,8 @@ import AlarmIcon from '@mui/icons-material/Alarm';
 const PatientDashboard = () => {
     const [appointments, setAppointments] = useState([]);
     const [beds, setBeds] = useState([]); 
+    const [bedError, setBedError] = useState("");
+    const [selectedBedType, setSelectedBedType] = useState("All");
     const [loading, setLoading] = useState(true);
     const [selectedApptId, setSelectedApptId] = useState(null); 
     const navigate = useNavigate();
@@ -21,13 +23,19 @@ const PatientDashboard = () => {
                 headers: { Authorization: `Bearer ${token}` }
             });
             setAppointments(res.data || []);
+        } catch (err) {
+            console.error(err);
+        }
 
+        try {
             const bedRes = await axios.get("http://localhost:8080/api/doctor/all-beds", {
                 headers: { Authorization: `Bearer ${token}` }
             });
             setBeds(bedRes.data || []);
+            setBedError("");
         } catch (err) {
             console.error(err);
+            setBedError("Unable to load beds. Please try again later.");
         } finally {
             setLoading(false);
         }
@@ -63,6 +71,10 @@ const PatientDashboard = () => {
             apptDate: app.date,
             apptTime: app.time 
         })));
+    const bedTypes = ["All", "General", "Private", "ICU"];
+    const visibleBeds = selectedBedType === "All"
+        ? beds
+        : beds.filter((bed) => bed.bedType === selectedBedType);
 
     return (
         <div className="dashboard-wrapper">
@@ -138,21 +150,44 @@ const PatientDashboard = () => {
                             <h3 style={{margin: 0, color: '#333'}}>Select Your Hospital Bed</h3>
                         </div>
                         
-                        <div className="bed-grid" style={{display: 'flex', flexWrap: 'wrap', gap: '15px', marginTop: '20px'}}>
-                            {beds.map((bed) => {
+                        <div className="bed-type-tabs" role="tablist" aria-label="Filter beds by type">
+                            {bedTypes.map((type) => {
+                                const count = type === "All"
+                                    ? beds.length
+                                    : beds.filter((bed) => bed.bedType === type).length;
+                                return (
+                                    <button
+                                        key={type}
+                                        type="button"
+                                        role="tab"
+                                        aria-selected={selectedBedType === type}
+                                        className={`bed-type-tab${selectedBedType === type ? " active" : ""}`}
+                                        onClick={() => setSelectedBedType(type)}
+                                    >
+                                        {type} <span>{count}</span>
+                                    </button>
+                                );
+                            })}
+                        </div>
+
+                        {bedError ? (
+                            <p className="bed-list-message error" role="alert">{bedError}</p>
+                        ) : visibleBeds.length === 0 ? (
+                            <p className="bed-list-message">
+                                {beds.length === 0
+                                    ? "No beds are currently listed. Please contact the hospital."
+                                    : `No ${selectedBedType.toLowerCase()} beds are currently listed.`}
+                            </p>
+                        ) : (
+                            <div className="bed-grid">
+                            {visibleBeds.map((bed) => {
                                 const isICU = bed.bedType === 'ICU';
                                 const isPrivate = bed.bedType === 'Private';
                                 return (
                                     <div 
                                         key={bed.bedNumber}
                                         onClick={() => !bed.isOccupied && handleConfirmAdmission(bed.bedNumber)}
-                                        style={{
-                                            width: '110px', padding: '15px 10px', textAlign: 'center', borderRadius: '12px',
-                                            cursor: bed.isOccupied ? 'not-allowed' : 'pointer',
-                                            backgroundColor: bed.isOccupied ? '#ffccd5' : isICU ? '#f3e5f5' : isPrivate ? '#e3f2fd' : '#e8f5e9',
-                                            border: bed.isOccupied ? '1px solid #ff4d4d' : '1px solid #ddd',
-                                            transition: 'transform 0.2s'
-                                        }}
+                                        className={`bed-card${bed.isOccupied ? " occupied" : ""}${isICU ? " icu" : ""}${isPrivate ? " private" : ""}`}
                                     >
                                         <div style={{fontSize: '24px', marginBottom: '5px'}}>
                                             {bed.isOccupied ? '🚫' : isICU ? '🚨' : isPrivate ? '🏠' : '🛏️'}
@@ -166,7 +201,8 @@ const PatientDashboard = () => {
                                     </div>
                                 );
                             })}
-                        </div>
+                            </div>
+                        )}
                         <button className="logout-btn" style={{marginTop: '20px', background: '#6c757d'}} onClick={() => setSelectedApptId(null)}>Cancel</button>
                     </section>
                 )}

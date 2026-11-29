@@ -1,6 +1,7 @@
 const express = require("express");
 const router = express.Router();
 const Appointment = require("../models/Appointment");
+const Bed = require("../models/bed");
 const User = require("../models/user");
 const multer = require("multer");
 const nodemailer = require("nodemailer");
@@ -33,6 +34,14 @@ const storage = multer.diskStorage({
     }
 });
 const upload = multer({ storage });
+const defaultBeds = [
+    { bedNumber: "A1", bedType: "General", pricePerDay: 500, isOccupied: false },
+    { bedNumber: "A2", bedType: "General", pricePerDay: 500, isOccupied: false },
+    { bedNumber: "A3", bedType: "General", pricePerDay: 500, isOccupied: false },
+    { bedNumber: "B1", bedType: "Private", pricePerDay: 1500, isOccupied: false },
+    { bedNumber: "B2", bedType: "Private", pricePerDay: 1500, isOccupied: false },
+    { bedNumber: "B3", bedType: "ICU", pricePerDay: 5000, isOccupied: false }
+];
 router.get("/public/doctor", async (req, res) => {
     const doctors = await User.find({ role: "doctor" }).select("name specialization fees");
     res.json(doctors);
@@ -92,27 +101,25 @@ router.post("/complete-appointment/:id", isAuthenticated, isDoctor, upload.singl
 
 router.get("/seed-beds", async (req, res) => {
     try {
-        const bedData = [
-            { bedNumber: "B1", bedType: "General", pricePerDay: 500, isOccupied: false },
-            { bedNumber: "B2", bedType: "General", pricePerDay: 500, isOccupied: false },
-            { bedNumber: "B3", bedType: "Private", pricePerDay: 1500, isOccupied: false },
-            { bedNumber: "B4", bedType: "Private", pricePerDay: 1500, isOccupied: false },
-            { bedNumber: "B5", bedType: "ICU", pricePerDay: 5000, isOccupied: false },
-            { bedNumber: "B6", bedType: "ICU", pricePerDay: 5000, isOccupied: false }
-        ];
-        
         await Bed.deleteMany({}); 
-        await Bed.insertMany(bedData);
+        await Bed.insertMany(defaultBeds);
         
         res.json({ message: "Success! 6 Beds inserted with prices." });
     } catch (error) {
         res.status(500).json({ message: "Seed Failed: " + error.message });
     }
 });
-const Bed = require("../models/bed");
 router.get("/all-beds", async (req, res) => {
     try {
-        const beds = await Bed.find();
+        let beds = await Bed.find();
+        if (beds.length === 0) {
+            try {
+                await Bed.insertMany(defaultBeds);
+            } catch (error) {
+                if (error.code !== 11000) throw error;
+            }
+            beds = await Bed.find();
+        }
         console.log("Found Beds in DB:", beds);
         res.json(beds);
     } catch (error) {

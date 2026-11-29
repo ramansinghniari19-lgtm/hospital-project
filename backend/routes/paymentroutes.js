@@ -1,8 +1,15 @@
 const express = require('express');
 const router = express.Router();
-const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
+const stripeSecretKey = process.env.STRIPE_SECRET_KEY;
+const stripe = stripeSecretKey ? require('stripe')(stripeSecretKey) : null;
 
 router.post('/create-payment-intent',async(req,res)=>{
+    if (!stripe) {
+        return res.status(503).json({
+            message:"Payments are not configured. Set STRIPE_SECRET_KEY in the backend environment."
+        });
+    }
+
     try{
         const{amount}=req.body;
 

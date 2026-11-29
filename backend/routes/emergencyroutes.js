@@ -6,15 +6,15 @@ const nodemailer = require("nodemailer");
 const transporter = nodemailer.createTransport({
     service: "gmail",
     auth: {
-        user: "ramansinghniari19@gmail.com",
-        pass: "skjhuyjfabrmhzgc" 
+        user: process.env.SMTP_USER,
+        pass: process.env.SMTP_APP_PASSWORD
     },  
 });
 
 const sendEmail = async (to, subject, text) => {
     try {
         await transporter.sendMail({
-            from: '"SOS EMERGENCY" <ramansinghniari19@gmail.com>',
+            from: `"SOS EMERGENCY" <${process.env.SMTP_USER}>`,
             to: to,
             subject: subject,
             text: text,
@@ -22,6 +22,7 @@ const sendEmail = async (to, subject, text) => {
         console.log("Emergency Email Sent successfully!");
     } catch (error) {
         console.error("Email Error:", error.message);
+        throw error;
     }
 };
 
@@ -39,7 +40,7 @@ router.post("/sos", async (req, res) => {
 
         const alertMessage = ` EMERGENCY ALERT! \n\n Emergency alert!\n\nPhone Number: ${phone}\nLocation Link: ${mapUrl}\n\nPlease send a ambulance immediteily!`;
 
-        await sendEmail("ramansinghniari19@gmail.com", " SOS REQUEST RECEIVED!", alertMessage);
+        await sendEmail(process.env.SOS_ALERT_EMAIL, " SOS REQUEST RECEIVED!", alertMessage);
         
         res.status(201).json({
             success: true,
